@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Definite Integral Calculator & Grapher</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --border: #e2e8f0;
+            --accent-fill: rgba(37, 99, 235, 0.2);
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+            width: 100%;
+            max-width: 1100px;
+            background: var(--card-bg);
+            padding: 24px;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        @media (min-width: 768px) {
+            .container {
+                grid-template-columns: 350px 1fr;
+            }
+        }
+
+        .panel-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        h2 {
+            margin: 0 0 10px 0;
+            font-size: 1.5rem;
+            color: #0f172a;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        label {
+            font-weight: 600;
+            font-size: 0.875rem;
+            color: #475569;
+        }
+
+        input[type="text"] {
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+
+        .slider-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            accent-color: var(--primary);
+        }
+
+        .slider-val {
+            min-width: 45px;
+            text-align: right;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .result-box {
+            background-color: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-radius: 12px;
+            padding: 16px;
+            margin-top: auto;
+        }
+
+        .result-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #166534;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .result-display {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: #14532d;
+            font-family: monospace;
+            word-break: break-all;
+        }
+
+        .error-message {
+            color: #dc2626;
+            background-color: #fef2f2;
+            border: 1px solid #fca5a5;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            display: none;
+        }
+
+        .graph-container {
+            position: relative;
+            min-height: 350px;
+            width: 100%;
+            background: #fafafa;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="panel-controls">
+        <div>
+            <h2>Integral Calculator</h2>
+            <p style="color:#64748b; font-size:0.875rem; margin:0 0 15px 0;">Define a function and adjust the sliders to view the calculus integration area.</p>
+        </div>
+
+        <div class="input-group">
+            <label for="fx">Function f(x)</label>
+            <input type="text" id="fx" value="x^2 - 1" placeholder="e.g., x^2 - 1 or sin(x)">
+        </div>
+
+        <div class="input-group">
+            <label>Lower Limit (a)</label>
+            <div class="slider-wrapper">
+                <input type="range" id="limit-a" min="-5" max="5" step="0.1" value="0">
+                <span class="slider-val" id="val-a">0</span>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label>Upper Limit (b)</label>
+            <div class="slider-wrapper">
+                <input type="range" id="limit-b" min="-5" max="5" step="0.1" value="2">
+                <span class="slider-val" id="val-b">2</span>
+            </div>
+        </div>
+
+        <div id="error-box" class="error-message"></div>
+
+        <div class="result-box">
+            <div class="result-title">Definite Integral Result (∫)</div>
+            <div class="result-display" id="result-val">0</div>
+        </div>
+    </div>
+
+    <div class="graph-container">
+        <canvas id="graphCanvas"></canvas>
+    </div>
+</div>
+
+<script>
+    // Elements DOM elements
+    const fxInput = document.getElementById('fx');
+    const sliderA = document.getElementById('limit-a');
+    const sliderB = document.getElementById('limit-b');
+    const valA = document.getElementById('val-a');
+    const valB = document.getElementById('val-b');
+    const resultVal = document.getElementById('result-val');
+    const errorBox = document.getElementById('error-box');
+    const ctx = document.getElementById('graphCanvas').getContext('2d');
+
+    let chartInstance = null;
+
+    // Helper: Safely compile user math input strings using math.js
+    function evaluateFunction(expr, xValue) {
+        return math.evaluate(expr, { x: xValue });
+    }
+
+    // Simpson's Rule Calculation for accurate Numerical Integration
+    function calculateIntegral(expr, a, b) {
+        if (a === b) return 0;
+        
+        // Ensure boundaries are calculated in correct order if user sets lower limit > upper limit
+        const reverse = a > b;
+        const start = reverse ? b : a;
+        const end = reverse ? a : b;
+
+        const n = 200; // Even number of sub-intervals
+        const h = (end - start) / n;
+        
+        let sum = evaluateFunction(expr, start) + evaluateFunction(expr, end);
+
+        for (let i = 1; i < n; i++) {
+            const x = start + i * h;
+            sum += (i % 2 === 0 ? 2 : 4) * evaluateFunction(expr, x);
+        }
+
+        const result = (h / 3) * sum;
+        return reverse ? -result : result;
+    }
+
+    // Generate dynamic chart datasets
+    function updateCalculator() {
+        errorBox.style.display = 'none';
+        const expr = fxInput.value;
+        const a = parseFloat(sliderA.value);
+        const b = parseFloat(sliderB.value);
+
+        // Update UI Text values
+        valA.innerText = a.toFixed(1);
+        valB.innerText = b.toFixed(1);
+
+        try {
+            // 1. Calculate the Integral Value
+            const integralVal = calculateIntegral(expr, a, b);
+            // Format to strip floating point microscopic noise (e.g., 0.666666666667)
+            resultVal.innerText = Number(integralVal.toFixed(10)).toString();
+
+            // 2. Generate Data Points for standard domain plot (-5 to 5)
+            const labels = [];
+            const mainFunctionData = [];
+            const integralAreaPoints = [];
+
+            const step = 0.1;
+            const rangeStart = -5;
+            const rangeEnd = 5;
+            
+            // Re-order active boundary variables for visual rendering logic
+            const minBound = Math.min(a, b);
+            const maxBound = Math.max(a, b);
+
+            for (let x = rangeStart; x <= rangeEnd; x = parseFloat((x + step).toFixed(2))) {
+                labels.push(x);
+                const y = evaluateFunction(expr, x);
+                mainFunctionData.push(y);
+
+                // If x lies within the explicit boundaries [a, b], map out the shader fill points
+                if (x >= minBound && x <= maxBound) {
+                    integralAreaPoints.push({x: x, y: y});
+                }
+            }
+
+            // 3. Render Chart.js Graph Canvas
+            if (chartInstance) {
+                chartInstance.destroy(); // Destroys previous setup instance to avoid overlapping memory bugs
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: `Area Bound [${minBound.toFixed(1)}, ${maxBound.toFixed(1)}]`,
+                            data: integralAreaPoints,
+                            backgroundColor: 'rgba(37, 99, 235, 0.25)', // Shaded color area fill
+                            fill: 'origin', // Directs area highlight to stick cleanly to baseline x-axis
+                            pointRadius: 0,
+                            borderColor: 'transparent',
+                            borderWidth: 0,
+                        },
+                        {
+                            label: 'f(x)',
+                            data: mainFunctionData,
+                            borderColor: '#2563eb',
+                            borderWidth: 3,
+                            pointRadius: 0,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            position: 'bottom',
+                            min: rangeStart,
+                            max: rangeEnd,
+                            grid: { color: '#e2e8f0' }
+                        },
+                        y: {
+                            min: -5,
+                            max: 10,
+                            grid: { color: '#e2e8f0' }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false } // Clears visual clutter
+                    },
+                    animation: false // Disables lag when scrubbing fast with sliders
+                }
+            });
+
+        } catch (err) {
+            errorBox.innerText = "Invalid expression. Use basic characters like x, +, -, *, /, ^, sin(x), cos(x), etc.";
+            errorBox.style.display = 'block';
+            resultVal.innerText = "—";
+        }
+    }
+
+    // Input Event Listeners
+    fxInput.addEventListener('input', updateCalculator);
+    sliderA.addEventListener('input', updateCalculator);
+    sliderB.addEventListener('input', updateCalculator);
+
+    // Initial Trigger Run on Window Bootup load
+    updateCalculator();
+</script>
+
+</body>
+</html>
